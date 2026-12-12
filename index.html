@@ -228,8 +228,8 @@
   <section>
     <h2>آخر الأيام</h2>
     <div class="tabs" id="rangeTabs" style="margin-bottom:8px">
-      <button class="on" data-range="7" type="button">آخر ٧ أيام</button>
-      <button data-range="30" type="button">آخر ٣٠ يوم</button>
+      <button class="on" data-range="7" type="button">آخر 7 أيام</button>
+      <button data-range="30" type="button">آخر 30 يوم</button>
     </div>
     <div class="chartbox">
       <div class="chartmax" id="chartMax"></div>
@@ -257,7 +257,7 @@
       <div class="card net" style="padding:9px 12px"><div class="lbl">صافي الشهر</div><div class="val" id="mNet" style="font-size:21px">0.00 <small>ج.م</small></div></div>
     </div>
 
-    <div class="lbl" style="color:var(--muted); font-size:12px; margin:0 0 6px">أعلى ٥ أصناف مبيعًا</div>
+    <div class="lbl" style="color:var(--muted); font-size:12px; margin:0 0 6px">أعلى 5 أصناف مبيعًا</div>
     <div class="rank" id="topItems"></div>
 
     <div class="big" id="bigExpBox">
@@ -608,7 +608,7 @@
     el.chart.innerHTML = html;
     el.xlabels.innerHTML = lHtml;
     el.rangeSum.textContent = "بيع " + money(tSale) + " · مصروف " + money(tExp);
-    var rng = days === 7 ? "آخر ٧ أيام" : "آخر ٣٠ يوم";
+    var rng = days === 7 ? "آخر 7 أيام" : "آخر 30 يوم";
     el.chartMax.innerHTML = '<span>' + rng + '</span>' + (maxV
       ? '<span>أعلى يوم <span dir="ltr">' + money(maxV) + '</span> ج.م</span>'
       : '<span>لسه مفيش بيانات</span>');
@@ -623,7 +623,7 @@
     el.mNet.innerHTML = moneyHtml(t.sale - t.exp) + ' <small>ج.م</small>';
     el.mNet.classList.toggle("neg", (t.sale - t.exp) < 0);
 
-    // أعلى ٥ أصناف: بالكمية، وبعدها بالقيمة
+    // أعلى 5 أصناف: بالكمية، وبعدها بالقيمة
     var agg = {};
     db.sales.forEach(function(x){
       if (x.date.slice(0,7) !== mk) return;
