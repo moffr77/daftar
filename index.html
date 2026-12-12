@@ -83,6 +83,13 @@
   .chartbox{background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px}
   .chartmax{display:flex; flex-wrap:wrap; gap:2px 8px; color:var(--muted); font-size:11px; margin-top:2px}
   .chartmax span{white-space:nowrap}
+
+  .demo-strip{display:flex; align-items:center; gap:8px; background:#2a1f10; border:1px solid #5b4520; color:#fcd34d;
+              border-radius:10px; padding:8px 10px; font-size:11.5px; line-height:1.45; margin:0 0 10px}
+  .demo-strip[hidden]{display:none}
+  .demo-strip span{flex:1; min-width:0}
+  .demo-strip button{flex:0 0 auto; background:#fcd34d; color:#3a2a08; border:0; font-size:11.5px; font-weight:800;
+                     border-radius:8px; padding:7px 9px; min-height:34px; font-family:inherit}
   .chart{display:flex; align-items:flex-end; gap:2px; height:132px; margin-top:4px; direction:ltr}
   .col{flex:1 1 0; display:flex; align-items:flex-end; gap:1px; height:100%; position:relative}
   .bar{flex:1 1 0; border-radius:2px 2px 0 0; min-height:0}
@@ -133,6 +140,11 @@
     </div>
     <div class="brand" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#06210f" stroke-width="2" stroke-linecap="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div>
   </header>
+
+  <div class="demo-strip" id="demoStrip" hidden>
+    <span>دي بيانات تجريبية للعرض. امسحها قبل ما تسجل حركة محلك الحقيقية.</span>
+    <button id="demoClear" type="button">امسح التجريبي</button>
+  </div>
 
   <!-- ملخص النهاردة -->
   <div class="cards" id="todayCards">
@@ -403,6 +415,106 @@
     };
   }
 
+  /* ---------- بيانات تجريبية ---------- */
+  var SEED_FLAG = "daftar_demo_seeded_v1";
+
+  function hasDemo(){
+    return db.sales.some(function(x){ return x.demo; }) || db.expenses.some(function(x){ return x.demo; });
+  }
+
+  function seedDemo(){
+    var seed = 3555644;
+    function rnd(){ seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }
+    function pick(a){ return a[Math.floor(rnd() * a.length)]; }
+    function ri(a, b){ return a + Math.floor(rnd() * (b - a + 1)); }
+
+    var ITEMS = [
+      ["شاي", 1500, 4], ["سكر", 4000, 2], ["لبن", 2200, 3], ["أرز", 3500, 3], ["زيت", 9500, 2],
+      ["مكرونة", 1800, 4], ["صابون", 3000, 2], ["جبنة", 8500, 2], ["مياه", 500, 6], ["بيبسي", 1200, 4],
+      ["نسكافيه", 15000, 1], ["تمر", 6000, 2], ["عيش", 1000, 5], ["بسكويت", 750, 5],
+      ["شامبو", 4500, 2], ["شيبسي", 1000, 5]
+    ];
+    var EX_AMT = {
+      "بضاعة من الجملة": [50000, 90000], "مواصلات": [1500, 6000], "أكياس": [800, 2500],
+      "صيانة": [6000, 25000], "عمالة": [15000, 35000], "كهربا": [20000, 32000], "إيجار": [90000, 90000]
+    };
+    var EX_KEYS = Object.keys(EX_AMT);
+
+    var today = new Date();
+    today.setHours(12, 0, 0, 0);
+    var boost = 1;
+
+    for (var i = 29; i >= 0; i--){
+      var d = new Date(today.getTime() - i * 86400000);
+      var key = dayKey(d);
+      var dow = d.getDay();
+      var weekend = (dow === 5 || dow === 6);
+      var idBase = "demo" + key.replace(/-/g, "");
+
+      boost = Math.max(0.75, Math.min(1.35, boost + (rnd() - 0.5) * 0.35));
+      var n = (weekend ? 7 : 5) + ri(0, 2);
+      var slots = n + 1;
+
+      for (var j = 0; j < n; j++){
+        var it = pick(ITEMS);
+        var qty = Math.max(1, Math.round(ri(1, it[2]) * boost));
+        var mins = 540 + Math.round((j + 1) * (660 / slots)) + ri(-15, 15);
+        var at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(mins / 60), mins % 60);
+        db.sales.push({
+          id: idBase + "s" + j, name: it[0], qty: qty, unit: it[1], amount: qty * it[1],
+          date: key, ts: at.toISOString(), demo: true
+        });
+      }
+
+      var expList = [];
+      if (rnd() < 0.4) expList.push(pick(EX_KEYS.filter(function(k){ return k !== "إيجار"; })));
+      if (i === 25) expList.push("إيجار");
+      if (i === 16) expList.push("بضاعة من الجملة");
+      if (i === 9) expList.push("كهربا");
+
+      expList.forEach(function(name, k){
+        var rng = EX_AMT[name];
+        var amt = Math.round(ri(rng[0], rng[1]) / 500) * 500;
+        var at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 11 + k, ri(0, 50));
+        db.expenses.push({
+          id: idBase + "e" + k, name: name, qty: 1, unit: amt, amount: amt,
+          date: key, ts: at.toISOString(), demo: true
+        });
+      });
+    }
+  }
+
+  function markUsed(){
+    try{ localStorage.setItem(SEED_FLAG, "1"); }catch(e){}
+  }
+
+  function demoSeedIfNeeded(){
+    try{
+      if (localStorage.getItem(SEED_FLAG)) return;
+      if (db.sales.length || db.expenses.length){ markUsed(); return; }
+      seedDemo();
+      markUsed();
+      save();
+    }catch(e){}
+  }
+
+  function clearDemo(){
+    db.sales = db.sales.filter(function(x){ return !x.demo; });
+    db.expenses = db.expenses.filter(function(x){ return !x.demo; });
+    markUsed();
+    save();
+    view.lastDeleted = null;
+    render();
+    renderUndo();
+    toast("اتمسحت البيانات التجريبية");
+  }
+
+  function renderDemoStrip(){
+    var s = $("demoStrip");
+    if (!s) return;
+    s.hidden = !hasDemo();
+  }
+
   /* ---------- render ---------- */
   function render(){
     var now = new Date();
@@ -419,6 +531,7 @@
     renderChart();
     renderMonth();
     renderDatalists();
+    renderDemoStrip();
   }
 
   function renderToday(){
@@ -559,6 +672,7 @@
 
   /* ---------- actions ---------- */
   function addSale(){
+    markUsed();
     el.sErr.textContent = "";
     var name = String(el.sName.value || "").trim().replace(/\s+/g, " ");
     if (name === ""){ el.sErr.textContent = "اكتب اسم الصنف الأول"; el.sName.focus(); return false; }
@@ -588,6 +702,7 @@
   }
 
   function addExpense(){
+    markUsed();
     el.eErr.textContent = "";
     var name = String(el.eName.value || "").trim().replace(/\s+/g, " ");
     if (name === ""){ el.eErr.textContent = "اكتب بند المصروف الأول"; el.eName.focus(); return false; }
@@ -611,6 +726,7 @@
   }
 
   function deleteEntry(id, type){
+    markUsed();
     var list = type === "s" ? db.sales : db.expenses;
     for (var i=0;i<list.length;i++){
       if (list[i].id === id){
@@ -729,6 +845,8 @@
 
   $("csvBtn").addEventListener("click", downloadCSV);
 
+  $("demoClear").addEventListener("click", clearDemo);
+
   $("wipeBtn").addEventListener("click", function(){
     var now = Date.now();
     if (now - view.wipeArmed > 4000){
@@ -740,6 +858,7 @@
     }
     db = { sales: [], expenses: [] };
     view.lastDeleted = null;
+    markUsed();
     save(); render(); renderUndo();
     this.textContent = "مسح كل البيانات";
     toast("اتمسحت كل البيانات");
@@ -747,6 +866,7 @@
 
   /* ---------- boot ---------- */
   load();
+  demoSeedIfNeeded();
   render();
   renderUndo();
 
